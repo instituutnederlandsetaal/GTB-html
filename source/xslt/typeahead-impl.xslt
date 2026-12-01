@@ -15,6 +15,8 @@
         
         <xsl:variable name="textfield-name" as="xs:string" select="$text-field/@name"/>
         <xsl:variable name="textfield-value" as="xs:string" select="ivdnt:get-input-value($text-field)"/>
+        <xsl:variable name="request-id" as="xs:integer" select="xs:integer((ixsl:get($text-field, 'typeahead-request-id'), 0)[1]) + 1"/>
+        <ixsl:set-property name="typeahead-request-id" select="$request-id" object="$text-field"/>
         
         <xsl:variable name="tabdiv" select="ivdnt:get-active-tabdiv(.)"/>
         <xsl:variable name="tabdiv-id" as="xs:string" select="$tabdiv/@id"/>
@@ -33,10 +35,16 @@
                 
                 <xsl:variable name="url" as="xs:string" select="$baseListURL-expanded || '&amp;index=' || $textfield-name || '&amp;prefix=' || encode-for-uri($textfield-value) || '&amp;wdb=' || $wdb-inputs || '&amp;sensitive=' || $sensitivity"/>
                 
-                <ixsl:schedule-action document="{$url}">
-                    <xsl:call-template name="ivdnt:retrieve-typeahead-listitems">
-                        <xsl:with-param name="url" select="$url"/>
-                    </xsl:call-template>
+                <ixsl:schedule-action wait="300">
+                    <xsl:if test="ixsl:get($text-field, 'typeahead-request-id') eq $request-id and ivdnt:get-input-value($text-field) eq $textfield-value">
+                        <ixsl:schedule-action document="{$url}">
+                            <xsl:call-template name="ivdnt:retrieve-typeahead-listitems">
+                                <xsl:with-param name="url" select="$url"/>
+                                <xsl:with-param name="text-field" select="$text-field"/>
+                                <xsl:with-param name="request-id" select="$request-id"/>
+                            </xsl:call-template>
+                        </ixsl:schedule-action>
+                    </xsl:if>
                 </ixsl:schedule-action>
             </xsl:when>
             <xsl:otherwise>
@@ -55,10 +63,14 @@
     
     <xsl:template name="ivdnt:retrieve-typeahead-listitems">
         <xsl:param name="url" as="xs:string"/>
+        <xsl:param name="text-field" as="element(input)" required="yes"/>
+        <xsl:param name="request-id" as="xs:integer" required="yes"/>
 
-        <xsl:result-document href="?." method="ixsl:replace-content">
-            <xsl:apply-templates select="doc($url)" mode="render-typeahead-results"/>
-        </xsl:result-document>
+        <xsl:if test="ixsl:get($text-field, 'typeahead-request-id') eq $request-id">
+            <xsl:result-document href="?." method="ixsl:replace-content">
+                <xsl:apply-templates select="doc($url)" mode="render-typeahead-results"/>
+            </xsl:result-document>
+        </xsl:if>
     </xsl:template>
     
     <xsl:template match="node()" mode="render-typeahead-results">
